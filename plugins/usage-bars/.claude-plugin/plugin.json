@@ -19,6 +19,18 @@
       "description": "Share of the terminal's width the bars take, in percent; bars and gaps scale with it",
       "default": "65",
       "options": ["50", "55", "60", "65", "70", "75", "80", "90", "100"]
+    },
+    "showResets": {
+      "type": "boolean",
+      "title": "Show resets",
+      "description": "Show when the 5h and 7d limits reset (resets 2h)",
+      "default": true
+    },
+    "showCost": {
+      "type": "boolean",
+      "title": "Show cost",
+      "description": "Show the session's estimated cost after the last bar",
+      "default": true
     }
   }
 }

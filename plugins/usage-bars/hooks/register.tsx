@@ -85,6 +85,11 @@ const DETAILS: Detail[] = [
   { reset: 'none', cost: false },
 ]
 
+// Which optional parts the person chose to show. A hidden part takes its
+// separator dot with it.
+export type Show = { resets: boolean; cost: boolean }
+const SHOW_ALL: Show = { resets: true, cost: true }
+
 export type Cell = { key: string; percent?: number; filled: number; empty: number; pct: string; label: string }
 export type Layout = { cells: Cell[]; cost?: string; gap: number; width: number; fits: boolean }
 
@@ -94,7 +99,7 @@ export type Layout = { cells: Cell[]; cost?: string; gap: number; width: number;
  * whole width, then drops detail (reset words, then reset times, then cost).
  * Pure, so it is tested without a terminal.
  */
-export function layout(u: Usage, cols: number, style: Style, now: number, share = ROW_SHARE): Layout {
+export function layout(u: Usage, cols: number, style: Style, now: number, share = ROW_SHARE, show: Show = SHOW_ALL): Layout {
   const g = GLYPHS[style]
   // One spare column: some terminals (Windows conhost, older WSL consoles)
   // wrap when a line reaches the last column.
@@ -129,8 +134,14 @@ export function layout(u: Usage, cols: number, style: Style, now: number, share 
     return { cells, cost, gap, width, fits: width <= space }
   }
 
+  // Hidden parts are never shown, at any width.
+  const details = DETAILS.map(d => ({
+    reset: show.resets ? d.reset : 'none',
+    cost: show.cost && d.cost,
+  }) as Detail)
+
   let row = fit({ reset: 'none', cost: false }, room)
-  for (const d of DETAILS) {
+  for (const d of details) {
     for (const space of [target, room]) {
       row = fit(d, space)
       if (row.fits) return row
@@ -143,6 +154,9 @@ export const register: Register = (on, options) => {
   const style: Style = options?.barStyle === 'ascii' ? 'ascii' : 'line'
   const pct = Number.parseInt(String(options?.rowWidth ?? ''), 10)
   const share = Number.isFinite(pct) && pct >= 10 && pct <= 100 ? pct / 100 : ROW_SHARE
+  // Shown unless set to false (or "false", as a hand-edited settings file may hold).
+  const isOn = (v: unknown) => v !== false && v !== 'false'
+  const show: Show = { resets: isOn(options?.showResets), cost: isOn(options?.showCost) }
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'usage-bars', description: 'Show or hide the usage bars' })
@@ -160,12 +174,12 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const u = await read($, usage)
     if (e.props.hasSurvey || u === null || (await read($, isHidden))) return next(e)
-    if (u.meters.length === 0 && u.usd === undefined) return next(e)
+    if (u.meters.length === 0 && (u.usd === undefined || !show.cost)) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
     const g = GLYPHS[style]
     const cols = e.props.bodyColumns
-    const row = layout(u, cols, style, await $.clock.now(), share)
+    const row = layout(u, cols, style, await $.clock.now(), share, show)
 
     // Items never shrink: a row too wide for even the barest layout wraps onto
     // a second line instead of being squeezed or clipped at both ends.

@@ -149,7 +149,7 @@ usage-bars/
 
 ### Where Settings Live
 
-The plugin has two settings, **Bar style** and **Row width**. Where you change them depends on how it is loaded:
+The plugin has four settings: **Bar style**, **Row width**, **Show resets** and **Show cost**. Where you change them depends on how it is loaded:
 
 | Loaded with | Change settings in |
 |-------------|--------------------|
@@ -162,13 +162,31 @@ A local copy loaded with `--plugin-dir` is not listed as installed in `/plugin`,
 {
   "pluginConfigs": {
     "usage-bars": {
-      "options": { "rowWidth": "50", "barStyle": "line" }
+      "options": {
+        "rowWidth": "50",
+        "barStyle": "line",
+        "showResets": true,
+        "showCost": true
+      }
     }
   }
 }
 ```
 
 Values must be one of the listed choices, or the default is used. Restart Claude Code after editing the file.
+
+### Showing or Hiding Resets and Cost
+
+Set **Show resets** or **Show cost** to `false` (see Where Settings Live). A hidden part takes its `·` with it:
+
+| Show resets | Show cost | Last bar reads |
+|-------------|-----------|----------------|
+| ✔ | ✔ | `35% 7d · resets 16h · ~£0.00` |
+| ✘ | ✔ | `35% 7d · ~£0.00` |
+| ✔ | ✘ | `35% 7d · resets 16h` |
+| ✘ | ✘ | `35% 7d` |
+
+Hiding them also leaves more room for the bars.
 
 ### Choosing the Bar Style
 

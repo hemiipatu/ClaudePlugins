@@ -150,3 +150,23 @@ test('the Row width option sets the share', { options: { rowWidth: '50' } }, asy
   expect(bar?.text.length).toBeLessThanOrEqual(7)
   await ui.unmount()
 })
+
+test('hiding resets and cost removes them and their dots', () => {
+  const u = toUsage({ context: { window: 1_000_000 }, rateLimits: LIMITS, cost: { usd: 0 } } as any, null)
+  const labels = (show: { resets: boolean; cost: boolean }) => {
+    const row = layout(u, 200, 'line', NOW, ROW_SHARE, show)
+    return row.cells.map(c => c.label).join('|') + (row.cost ?? '')
+  }
+  expect(labels({ resets: true, cost: true })).toBe(' context| 5h · resets 2h| 7d · resets 16h · ~£0.00')
+  expect(labels({ resets: false, cost: true })).toBe(' context| 5h| 7d · ~£0.00')
+  expect(labels({ resets: true, cost: false })).toBe(' context| 5h · resets 2h| 7d · resets 16h')
+  expect(labels({ resets: false, cost: false })).toBe(' context| 5h| 7d')
+})
+
+test('the Show resets and Show cost options reach the drawing', { options: { showResets: false, showCost: false } }, async ($, on) => {
+  seed(on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
+  expect(await ui.find({ type: 'Text', text: / 7d/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /resets|£|·/ })).toBeUndefined()
+  await ui.unmount()
+})
