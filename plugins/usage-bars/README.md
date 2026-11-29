@@ -35,7 +35,23 @@
 
 ### Installation
 
-1. **Install from the marketplace** at the Claude Code prompt:
+#### Adding the Marketplace First
+
+1. **Add the marketplace** (once):
+   ```
+   /plugin marketplace add hemiipatu/ClaudePlugins
+   ```
+
+2. **Install the plugin:**
+   ```
+   /plugin install usage-bars@hemiipatu-plugins
+   ```
+
+   Or run `/plugin`, open **Discover**, and choose **usage-bars**.
+
+#### Installing in One Step
+
+1. **At the Claude Code prompt, run this.** It adds the marketplace and installs the plugin in one command:
    ```
    /plugin install usage-bars --marketplace hemiipatu/ClaudePlugins
    ```
@@ -47,6 +63,13 @@
    Claude Code replies `Installed usage-bars. Plugin is now active.`
 
 #### Using a Shell
+
+```bash
+claude plugin marketplace add hemiipatu/ClaudePlugins
+claude plugin install usage-bars@hemiipatu-plugins
+```
+
+Or in one step:
 
 ```bash
 claude plugin install usage-bars --marketplace hemiipatu/ClaudePlugins

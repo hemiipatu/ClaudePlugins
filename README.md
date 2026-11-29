@@ -28,9 +28,33 @@
 
 ## 🚀 Quick Start
 
-### Installing a Plugin
+### Adding the Marketplace
 
-1. **Install from the Claude Code prompt:**
+Add the marketplace once. This installs nothing by itself; it makes the plugins available to install.
+
+```
+/plugin marketplace add hemiipatu/ClaudePlugins
+```
+
+From a shell:
+
+```bash
+claude plugin marketplace add hemiipatu/ClaudePlugins
+```
+
+Then install any plugin by name, using the marketplace name `hemiipatu-plugins`:
+
+```
+/plugin install <plugin>@hemiipatu-plugins
+```
+
+You can also browse and install from the menu: run `/plugin`, open **Discover**, and pick a plugin.
+
+### Installing in One Step
+
+You can also skip the separate step above. This command adds the marketplace (if needed) and installs the plugin:
+
+1. **At the Claude Code prompt, run:**
    ```
    /plugin install <plugin> --marketplace hemiipatu/ClaudePlugins
    ```
@@ -125,7 +149,7 @@ ClaudePlugins/
 
 **Problem:** `Marketplace file not found at ...`
 
-**Solution:** Check the repository name is exactly `hemiipatu/ClaudePlugins` and that it is public.
+**Solution:** Check the repository name is exactly `hemiipatu/ClaudePlugins` and that it is public. Run `/plugin marketplace list` to see which marketplaces you have added.
 
 ### Plugin not found
 
@@ -140,6 +164,10 @@ ClaudePlugins/
 **Solution:**
 ```bash
 claude plugin update <plugin>
+```
+If the new version still doesn't appear, refresh the marketplace first:
+```bash
+claude plugin marketplace update hemiipatu-plugins
 ```
 Then run `/reload-plugins` in Claude Code.
 
