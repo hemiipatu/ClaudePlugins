@@ -14,7 +14,7 @@
 **usage-bars** is a Claude Code plugin (mod), part of the [ClaudePlugins](../../README.md) marketplace, that adds a single, centred row of usage bars directly above the prompt box in the terminal. Instead of running `/cost` or `/context` to check where you stand, the figures are always in view while you work.
 
 ```
-━━──────── 21% context        ━━━━━━━━── 78% 5h · resets 2h        ━━━────── 27% 7d · resets 4d · ~£1.45
+━━────── 21% context         ━━━━━━── 78% 5h · resets 2h         ━━────── 27% 7d · resets 4d · ~£1.45
 ```
 
 ### What It Does
@@ -23,13 +23,14 @@
 2. **Shows 5-hour and 7-day rate limits** with a live countdown to each reset (Claude subscriptions)
 3. **Shows the session's estimated cost** in pounds, marked with `~` as an estimate
 4. **Colours each bar by level:** green below 70%, yellow from 70%, red from 90%
-5. **Fits any terminal width** by shrinking bars and spacing on narrow screens
+5. **Scales with the terminal:** the row takes 65% of the width (adjustable), with bars and gaps growing and shrinking together as you resize; on narrow screens it shortens reset times rather than cutting a bar off
+6. **Offers an ASCII style** for terminals or fonts that draw box-drawing characters wrongly
 
 ## ⚙️ Requirements
 
 - **Claude Code 2.1.332 or newer** (terminal)
 - **A Claude subscription** for the 5h and 7d bars; on API billing only the context bar and cost appear
-- **A font with box-drawing characters** (`━` and `─`), which almost every terminal font has
+- **A font with box-drawing characters** (`━` and `─`), which almost every terminal font has; otherwise set **Bar style** to `ascii`
 
 ## 🚀 Quick Start
 
@@ -89,7 +90,7 @@ claude plugin install usage-bars --marketplace hemiipatu/ClaudePlugins
 
 ### Usage
 
-The bars appear after Claude Code's first reply in a session, once a usage reading exists.
+The bars appear once Claude Code has a usage reading. Until the first reply reports how full the context window is, the context bar is drawn empty with `--%`.
 
 | Action | Command |
 |--------|---------|
@@ -120,7 +121,8 @@ usage-bars/
 │   └── plugin.json                     (Plugin manifest)
 ├── hooks/
 │   ├── hooks.json                      (Names the hooks module)
-│   └── register.tsx                    (Hooks and rendering)
+│   ├── register.tsx                    (Hooks, layout and rendering)
+│   └── register.test.tsx               (Layout and rendering tests)
 ├── types/
 │   └── index.d.ts                      (State type contract)
 ├── tsconfig.json                       (Type-checking config)
@@ -145,6 +147,40 @@ usage-bars/
 
 ## ⚙️ Configuration
 
+### Where Settings Live
+
+The plugin has two settings, **Bar style** and **Row width**. Where you change them depends on how it is loaded:
+
+| Loaded with | Change settings in |
+|-------------|--------------------|
+| `/plugin install` (marketplace) | `/plugin` → **usage-bars** → configure |
+| `claude --plugin-dir` (local copy) | `/config`, or `~/.claude/settings.json` (below) |
+
+A local copy loaded with `--plugin-dir` is not listed as installed in `/plugin`, so set it in `~/.claude/settings.json`:
+
+```json
+{
+  "pluginConfigs": {
+    "usage-bars": {
+      "options": { "rowWidth": "50", "barStyle": "line" }
+    }
+  }
+}
+```
+
+Values must be one of the listed choices, or the default is used. Restart Claude Code after editing the file.
+
+### Choosing the Bar Style
+
+Set **Bar style** (see Where Settings Live):
+
+| Value | Bars | Use when |
+|-------|------|----------|
+| `line` (default) | `━━━━━─────` | Your terminal font draws box-drawing characters at single width |
+| `ascii` | `=====-----` | Bars look doubled, misaligned or show as boxes |
+
+`ascii` also swaps `·` for `|` and `£` for `GBP `, so the row is plain ASCII.
+
 ### Changing the Currency Rate
 
 Claude Code reports cost in US dollars. The plugin converts it with a fixed rate:
@@ -163,9 +199,30 @@ function tone(p: number) {
 }
 ```
 
-### Changing Bar Width and Spacing
+### Changing the Row's Size
 
-Bars range from 5 to 10 characters and gaps from 3 to 18 spaces. Edit the `Math.max` / `Math.min` limits on `barW` and `gap` in `hooks/register.tsx`.
+The row takes a fixed share of the terminal's width. Bars and gaps split what the text leaves equally, so they scale together as the terminal is resized.
+
+Set **Row width** (see Where Settings Live) to `50`, `55`, `60`, `65`, `70`, `75`, `80`, `90` or `100` percent (default `65`). Lower values give shorter bars and gaps; the text keeps its size, so on narrow terminals the row can still be wider than the setting.
+
+The default and the bar limits live in **`hooks/register.tsx`:**
+```ts
+const ROW_SHARE = 0.65 // Default when Row width is unset
+
+const BAR_MIN = 3      // Smallest bar, in columns
+const BAR_MAX = 40     // Largest bar, on very wide terminals
+const GAP_MIN = 2
+const GAP_MAX = 40
+```
+
+### How the Row Fits Narrow Terminals
+
+The row is measured character by character against the width Claude Code gives it, leaving one spare column. When the full text no longer fits in the row width, the row uses the whole width; when it does not fit even then, detail goes in this order:
+
+1. `5h · resets 2h` becomes `5h 2h`
+2. Reset times are dropped
+3. The cost is dropped
+4. Below about 45 columns, bars wrap onto a second line instead of being clipped
 
 ## 🐛 Troubleshooting
 
@@ -193,11 +250,25 @@ Bars range from 5 to 10 characters and gaps from 3 to 18 spaces. Edit the `Math.
 
 **Solution:** The cost is Claude Code's local estimate at list prices, converted at a fixed rate. It is not billing data. On a subscription, usage inside your plan is not charged per dollar.
 
+### Some bars are missing (e.g. only 5h and 7d show)
+
+**Problem:** The context bar or cost is missing, often in a new session
+
+**Solution:** Update to 0.2.0 or newer. Earlier versions had two causes:
+- **No context fill yet:** a background request can report rate limits before your first reply reports the context fill, and the context bar was left out until then. It is now always drawn, as `--%` until a fill arrives, and keeps the last known fill between readings
+- **Narrow terminals:** the row's width was guessed and centred, so on an 80-column window the first and last items were pushed off both edges
+
+### Bars look doubled or show as boxes
+
+**Problem:** `━` and `─` render two columns wide or as missing-glyph boxes
+
+**Solution:** Set **Bar style** to `ascii` (see Configuration), or use a font with box-drawing characters.
+
 ### Bars wrap onto two lines
 
-**Problem:** The row breaks on a narrow terminal
+**Problem:** The row breaks on a very narrow terminal
 
-**Solution:** Widen the terminal, or lower the `gap` and `barW` maximums (see Configuration).
+**Solution:** Widen the terminal past about 45 columns, or lower `BAR_MIN` and `GAP_MIN` (see Changing the Row's Size).
 
 ## 🔒 Security
 
@@ -212,7 +283,8 @@ Bars range from 5 to 10 characters and gaps from 3 to 18 spaces. Edit the `Math.
 |------|---------|----------|
 | `.claude-plugin/plugin.json` | Plugin manifest | Claude Code |
 | `hooks/hooks.json` | Hooks module entry | Claude Code |
-| `hooks/register.tsx` | Usage hooks and bar rendering | Claude Code |
+| `hooks/register.tsx` | Usage hooks, layout and bar rendering | Claude Code |
+| `hooks/register.test.tsx` | Tests, run with `claude plugin test .` | Claude Code |
 | `types/index.d.ts` | State type contract | Claude Code |
 | `tsconfig.json` | Type-checking config | TypeScript |
 | `README.md` | This file | All |

@@ -1,8 +1,24 @@
 {
   "name": "usage-bars",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Usage bars above the prompt: context window, 5-hour and 7-day limits, session cost",
   "author": { "name": "hemiipatu" },
   "license": "GPL-3.0-only",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "barStyle": {
+      "type": "string",
+      "title": "Bar style",
+      "description": "line draws bars with box-drawing characters; ascii uses = and - for terminals or fonts that draw those wrong",
+      "default": "line",
+      "options": ["line", "ascii"]
+    },
+    "rowWidth": {
+      "type": "string",
+      "title": "Row width",
+      "description": "Share of the terminal's width the bars take, in percent; bars and gaps scale with it",
+      "default": "65",
+      "options": ["50", "55", "60", "65", "70", "75", "80", "90", "100"]
+    }
+  }
 }
