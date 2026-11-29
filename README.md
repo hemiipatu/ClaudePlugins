@@ -1,0 +1,186 @@
+# Claude Plugins
+
+> A collection of Claude Code plugins. Add the marketplace once, then install whichever plugins you want with one line.
+
+![GitHub issues](https://img.shields.io/github/issues/hemiipatu/claudeplugins?style=for-the-badge)
+![GitHub closed issues](https://img.shields.io/github/issues-closed/hemiipatu/claudeplugins?style=for-the-badge)
+[![License: GPL v3](https://img.shields.io/badge/license-gplv3-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0)
+[![Maintenance](https://img.shields.io/badge/maintained%3f-yes-green.svg?style=for-the-badge)](https://github.com/hemiipatu/claudeplugins/graphs/commit-activity)
+![GitHub contributors](https://img.shields.io/github/contributors/hemiipatu/claudeplugins?style=for-the-badge)
+![GitHub commit activity](https://img.shields.io/github/commit-activity/m/hemiipatu/claudeplugins?style=for-the-badge)
+
+## 📋 Overview
+
+**ClaudePlugins** is a Claude Code plugin marketplace. Each plugin lives in its own folder under `plugins/`, with its own README, and is listed in `.claude-plugin/marketplace.json` so it installs with a single command.
+
+### What It Does
+
+1. **Lists every plugin** in one marketplace you add once
+2. **Installs plugins individually**, so you only get the ones you want
+3. **Keeps each plugin self-contained** in its own folder with its own documentation
+4. **Updates through Claude Code** with `claude plugin update`
+
+## ⚙️ Requirements
+
+- **Claude Code 2.1.332 or newer**
+- **Internet connection** to add the marketplace from GitHub
+- Each plugin may list further requirements in its own README
+
+## 🚀 Quick Start
+
+### Installing a Plugin
+
+1. **Install from the Claude Code prompt:**
+   ```
+   /plugin install <plugin> --marketplace hemiipatu/ClaudePlugins
+   ```
+
+2. **Confirm the prompts:**
+   - Answer `y` to add the marketplace (first time only)
+   - Choose the **user** scope to load the plugin in every session
+
+#### Using a Shell
+
+```bash
+claude plugin install <plugin> --marketplace hemiipatu/ClaudePlugins
+```
+
+#### Using the Desktop App
+
+Click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `hemiipatu/ClaudePlugins`, then **Add plugin**.
+
+### Available Plugins
+
+| Plugin | Description | Install |
+|--------|-------------|---------|
+| [usage-bars](plugins/usage-bars/README.md) | Minimal usage bars above the prompt: context window, 5-hour and 7-day limits, session cost | `/plugin install usage-bars --marketplace hemiipatu/ClaudePlugins` |
+
+## 🏗️ Architecture Diagram
+
+```
+User runs /plugin install <plugin> --marketplace hemiipatu/ClaudePlugins
+        ↓
+Claude Code fetches this repository
+        ↓
+Reads .claude-plugin/marketplace.json
+        ↓
+Finds the plugin's entry and its folder under plugins/
+        ↓
+Installs that plugin at the chosen scope
+        ↓
+Plugin loads in the current and future sessions
+```
+
+## 📁 Directory Structure
+
+```
+ClaudePlugins/
+├── .claude-plugin/
+│   └── marketplace.json                (Lists every plugin)
+├── plugins/
+│   └── usage-bars/                     (Usage bars above the prompt)
+│       ├── .claude-plugin/
+│       │   └── plugin.json
+│       ├── hooks/
+│       ├── types/
+│       └── README.md
+├── LICENSE
+└── README.md
+```
+
+## 🧩 Components
+
+### 1. **marketplace.json** - Marketplace Listing
+- **Platform:** Claude Code `/plugin install`
+- **Features:**
+  - Names the marketplace and its owner
+  - Lists each plugin with its folder as `source`
+- **Best for:** Adding a new plugin to the collection
+
+### 2. **plugins/** - Plugin Folders
+- **Platform:** Claude Code
+- **Features:**
+  - One self-contained folder per plugin
+  - Each has its own `plugin.json` and README
+- **Best for:** Reading about, changing or testing a single plugin
+
+## ⚙️ Configuration
+
+### Adding a New Plugin
+
+1. Create a folder under `plugins/` with the plugin's files
+2. Add an entry to `.claude-plugin/marketplace.json`:
+   ```json
+   { "name": "<plugin>", "source": "./plugins/<plugin>", "description": "<one line>" }
+   ```
+3. Validate it:
+   ```bash
+   claude plugin validate plugins/<plugin>
+   ```
+4. Add a row to the Available Plugins table above
+
+## 🐛 Troubleshooting
+
+### Marketplace not found
+
+**Problem:** `Marketplace file not found at ...`
+
+**Solution:** Check the repository name is exactly `hemiipatu/ClaudePlugins` and that it is public.
+
+### Plugin not found
+
+**Problem:** `Plugin "<plugin>" not found in marketplace`
+
+**Solution:** Check the plugin name against the Available Plugins table; names are lowercase.
+
+### Getting the latest version
+
+**Problem:** A fix was released but you still see the old behaviour
+
+**Solution:**
+```bash
+claude plugin update <plugin>
+```
+Then run `/reload-plugins` in Claude Code.
+
+## 🔒 Security
+
+- **Readable source:** Every plugin's code is in this repository for you to review before installing
+- **Installed per plugin:** Adding the marketplace installs nothing on its own
+- **Per-plugin details:** Each plugin's README describes what it accesses
+
+## 📚 File Reference
+
+| File | Purpose | Platform |
+|------|---------|----------|
+| `.claude-plugin/marketplace.json` | Marketplace listing | Claude Code |
+| `plugins/usage-bars/` | Usage bars plugin | Claude Code |
+| `LICENSE` | GPL v3 License | All |
+| `README.md` | This file | All |
+
+## 📄 License
+
+This project is licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE) file for details.
+
+## 🤝 Contributing
+
+To report issues or suggest improvements:
+
+1. **Check existing issues:** [https://github.com/hemiipatu/ClaudePlugins/issues](https://github.com/hemiipatu/ClaudePlugins/issues)
+2. **Submit a new issue:** [https://github.com/hemiipatu/ClaudePlugins/issues/new](https://github.com/hemiipatu/ClaudePlugins/issues/new)
+3. **Provide details:**
+   - Plugin name
+   - Operating system and terminal
+   - Claude Code version (`claude --version`)
+   - Description or screenshot of the unexpected behaviour
+   - Steps to reproduce the issue
+
+## 🔗 Related Resources
+
+- [Claude Code Documentation](https://code.claude.com/docs)
+- [Claude Code Plugins](https://code.claude.com/docs/en/plugins)
+- [GNU GPL v3](https://www.gnu.org/licenses/gpl-3.0)
+
+---
+
+**Last Updated:** November 2026

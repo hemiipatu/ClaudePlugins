@@ -1,0 +1,8 @@
+{
+  "name": "usage-bars",
+  "version": "0.1.0",
+  "description": "Usage bars above the prompt: context window, 5-hour and 7-day limits, session cost",
+  "author": { "name": "hemiipatu" },
+  "license": "GPL-3.0-only",
+  "types": "./types/index.d.ts"
+}
