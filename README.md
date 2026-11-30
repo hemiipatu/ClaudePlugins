@@ -29,6 +29,8 @@
 
 ## 🚀 Quick Start
 
+For detailed installation, verification, updating and uninstallation steps, see the [Installation Guide](docs/INSTALLATION_GUIDE.md).
+
 ### Adding the Marketplace
 
 Add the marketplace once. This installs nothing by itself; it makes the plugins available to install.
@@ -102,8 +104,13 @@ Plugin loads in the current and future sessions
 ```
 ClaudePlugins/
 ├── .github/
-│   └── workflows/
-│       └── check-plugins.yml           (CI: validate and test every plugin)
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── config.yml                  (Issue chooser settings and support links)
+│   │   └── issue.yml                   (Form for issues and suggestions)
+│   ├── workflows/
+│   │   ├── check-plugins.yml           (CI: validate and test every plugin)
+│   │   └── codeql.yml                  (CodeQL security analysis)
+│   └── dependabot.yml                  (Weekly GitHub Actions updates)
 ├── .claude-plugin/
 │   └── marketplace.json                (Lists every plugin)
 ├── plugins/
@@ -119,6 +126,8 @@ ClaudePlugins/
 │       ├── hooks/
 │       ├── types/
 │       └── README.md
+├── docs/
+│   └── INSTALLATION_GUIDE.md           (Installation instructions)
 ├── scripts/
 │   └── check-plugins.sh                (The checks CI runs; runnable locally)
 ├── LICENSE
@@ -206,6 +215,12 @@ Then run `/reload-plugins` in Claude Code.
 - **Installed per plugin:** Adding the marketplace installs nothing on its own
 - **Per-plugin details:** Each plugin's README describes what it accesses
 
+### Automated Checks
+
+- Check plugins runs on every push to `master` and every pull request, with the oldest supported and the latest Claude Code (see [Checks (CI)](#checks-ci)).
+- CodeQL scans the plugins' TypeScript and the GitHub Actions workflows on pushes, pull requests, and weekly. Alerts appear in the repository's Security tab; code scanning must be enabled for the repository, and CodeQL default setup disabled when using this advanced workflow.
+- Dependabot keeps the GitHub Actions up to date weekly.
+
 ## 📚 File Reference
 
 | File | Purpose | Platform |
@@ -215,6 +230,11 @@ Then run `/reload-plugins` in Claude Code.
 | `plugins/alert-thresholds/` | Usage alerts plugin | Claude Code |
 | `scripts/check-plugins.sh` | Validates and tests every plugin | Bash |
 | `.github/workflows/check-plugins.yml` | Runs the checks on push and pull request | GitHub Actions |
+| `.github/workflows/codeql.yml` | CodeQL security analysis | GitHub Actions |
+| `.github/dependabot.yml` | Weekly GitHub Actions updates | GitHub Actions |
+| `.github/ISSUE_TEMPLATE/config.yml` | Issue chooser settings and support links | All |
+| `.github/ISSUE_TEMPLATE/issue.yml` | Form for issues and suggestions | All |
+| `docs/INSTALLATION_GUIDE.md` | Installation instructions | All |
 | `LICENSE` | GPL v3 License | All |
 | `README.md` | This file | All |
 
@@ -227,7 +247,7 @@ This project is licensed under the **GNU General Public License v3.0**. See [LIC
 To report issues or suggest improvements:
 
 1. **Check existing issues:** [https://github.com/hemiipatu/ClaudePlugins/issues](https://github.com/hemiipatu/ClaudePlugins/issues)
-2. **Submit a new issue:** [https://github.com/hemiipatu/ClaudePlugins/issues/new](https://github.com/hemiipatu/ClaudePlugins/issues/new)
+2. **Submit a new issue:** [https://github.com/hemiipatu/ClaudePlugins/issues/new/choose](https://github.com/hemiipatu/ClaudePlugins/issues/new/choose)
 3. **Provide details:**
    - Plugin name
    - Operating system and terminal
