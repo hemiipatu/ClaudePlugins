@@ -26,7 +26,8 @@ Context window at 92% · consider /compact
 4. **Remembers across sessions:** a limit that already alerted does not alert again in a new session before it resets
 5. **Re-arms the context alerts** after a compaction, or when the context drops back below your lowest level
 6. **Suggests `/compact`** on the context alert at your highest level
-7. **Shows the state on demand** with `/alert-thresholds`
+7. **Plays a chime** with each alert, and a more urgent one at your highest level (on WSL, Linux and macOS)
+8. **Shows the state on demand** with `/alert-thresholds`
 
 ## ⚙️ Requirements
 
@@ -90,13 +91,14 @@ Alerts appear on their own after Claude Code's replies, whenever a reading cross
 | Action | Command |
 |--------|---------|
 | See levels, readings and what has alerted | `/alert-thresholds` |
+| Hear the two alert sounds | `/alert-thresholds sound` |
 | Change levels or what is watched | `/plugin` → **alert-thresholds** → configure |
 | Uninstall | `/plugin uninstall alert-thresholds` |
 
 `/alert-thresholds` replies like this:
 
 ```
-Alert levels: 70%, 90% · watching context, 5h, 7d
+Alert levels: 70%, 90% · watching context, 5h, 7d · sound: all
 Context: 42%
 5-hour limit: 91% · resets in 1h 20m · alerted at 90%
 7-day limit: 35% · resets in 16h · next alert at 70%
@@ -113,6 +115,9 @@ Each rate limit compared with what fired for its window ($.store)
         ↓
 Highest new level reached → toast, and the level is recorded
         ↓
+One chime per reading, played after the hook returns
+(WSL: Windows player · Linux: paplay/pw-play/aplay · macOS: Claude Code)
+        ↓
 session.compact → context levels re-armed
         ↓
 Windows past their reset time are pruned from the store
@@ -128,7 +133,11 @@ alert-thresholds/
 │   ├── hooks.json                      (Names the hooks module)
 │   ├── register.ts                     (Hooks, toasts and command)
 │   ├── alerts.ts                       (Pure alert logic)
+│   ├── sound.ts                        (Finds a player and plays the chimes)
 │   └── register.test.ts                (Tests)
+├── sounds/
+│   ├── alert.wav                       (Two-note chime)
+│   └── alert-top.wav                   (Three-note chime, highest level)
 ├── types/
 │   └── index.d.ts                      (State type contract)
 ├── tsconfig.json                       (Type-checking config)
@@ -154,7 +163,15 @@ alert-thresholds/
   - Prunes records for windows that have reset
 - **Best for:** Changing the rules, with tests that need no engine
 
-### 3. **index.d.ts** - State Contract
+### 3. **sound.ts** - Alert Sounds
+- **Platform:** WSL, Linux and macOS
+- **Features:**
+  - Finds a player once per session: Windows' own on WSL, `paplay`, `pw-play` or `aplay` on Linux, Claude Code's on macOS
+  - Plays the chime after the alert hook returns, so it never delays Claude Code
+  - Never fails a hook: no player means no sound
+- **Best for:** Supporting another player or platform
+
+### 4. **index.d.ts** - State Contract
 - **Platform:** Claude Code plugin validator
 - **Features:**
   - Declares the `contextLevel` session state value
@@ -178,7 +195,8 @@ alert-thresholds/
         "watchContext": true,
         "watchFiveHour": true,
         "watchSevenDay": true,
-        "compactHint": true
+        "compactHint": true,
+        "sound": "all"
       }
     }
   }
@@ -194,8 +212,21 @@ alert-thresholds/
 | **Watch 5-hour limit** | `true` / `false` | `true` | Alert as the 5-hour limit fills |
 | **Watch 7-day limit** | `true` / `false` | `true` | Alert as the 7-day limit fills |
 | **Suggest /compact** | `true` / `false` | `true` | Add `· consider /compact` to the top context alert |
+| **Alert sound** | `all` · `top` · `off` | `all` | Chime with every alert, only at your highest level, or never |
 
 A gateway's spend limit, where there is one, is always watched.
+
+### Alert Sounds
+
+Each reading that raises alerts plays one chime: `sounds/alert.wav` (two notes), or `sounds/alert-top.wav` (three quicker, higher notes) when any alert is at your highest level. Run `/alert-thresholds sound` to hear both.
+
+| Platform | Played with |
+|----------|-------------|
+| WSL | Windows' own player, through `powershell.exe` |
+| Linux | The first of `paplay`, `pw-play` or `aplay` found |
+| macOS | Claude Code (`afplay`) |
+
+To use your own sounds, replace the two `.wav` files (keep the names).
 
 ### Changing How Long Toasts Stay
 
@@ -220,6 +251,19 @@ const TOP_TOAST_MS = 12000 // Your highest level
    /plugin
    ```
 
+### No sound
+
+**Problem:** Toasts appear but there is no chime
+
+**Solutions:**
+1. **Check Alert sound is not `off`**, and that it is `all` if you expect a chime below your highest level
+2. **Run `/alert-thresholds sound`** to test it
+3. **On Linux (not WSL),** install a player:
+   ```bash
+   sudo apt install pulseaudio-utils   # provides paplay
+   ```
+4. **On WSL,** check `powershell.exe` runs from your shell and Windows sound is not muted
+
 ### An alert did not repeat in a new session
 
 **Problem:** The 5-hour limit is still at 92% but no alert appeared after restarting
@@ -237,6 +281,7 @@ const TOP_TOAST_MS = 12000 // Your highest level
 - **No network access:** The plugin makes no requests; every figure comes from Claude Code itself
 - **No files written:** It keeps one small record in the plugin's own store: which level fired for which limit window
 - **No tool changes:** It never blocks, rewrites or runs tools
+- **Local sound only:** For the chime it runs `sh -c "command -v <player>"` once to find a player, then that player (or `wslpath` and `powershell.exe` on WSL) with the plugin's own `.wav` file; nothing else
 - **Never compacts for you:** It only suggests `/compact`
 
 ## 📚 File Reference
@@ -247,6 +292,9 @@ const TOP_TOAST_MS = 12000 // Your highest level
 | `hooks/hooks.json` | Hooks module entry | Claude Code |
 | `hooks/register.ts` | Hooks, toasts and command | Claude Code |
 | `hooks/alerts.ts` | Alert logic | Any |
+| `hooks/sound.ts` | Finds a player and plays the chimes | WSL, Linux, macOS |
+| `sounds/alert.wav` | Alert chime | All |
+| `sounds/alert-top.wav` | Highest-level chime | All |
 | `hooks/register.test.ts` | Tests, run with `claude plugin test .` | Claude Code |
 | `types/index.d.ts` | State type contract | Claude Code |
 | `tsconfig.json` | Type-checking config | TypeScript |

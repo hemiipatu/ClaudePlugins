@@ -3,6 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 import type { SessionMessage } from 'claude-code'
 
 import { asFired, contextAlert, limitAlerts, parseLevels, prune } from './alerts'
+import { soundFor } from './sound'
 
 const NOW = Date.parse('2026-11-30T12:00:00Z')
 const at = (hours: number) => new Date(NOW + hours * 3600_000).toISOString()
@@ -69,10 +70,10 @@ function world(on: Parameters<TestBody>[1], stored?: Record<string, unknown>) {
     toasts.push(e.text)
     return { value: undefined }
   })
-  mock.clock(on, { now: NOW })
+  const clock = mock.clock(on, { now: NOW })
   mock.store(on, stored)
   on('session.measure', (_, e) => ({ changed: e.changed }))
-  return toasts
+  return Object.assign(toasts, { clock })
 }
 
 const reading = (context: number | undefined, five: number, seven: number) => ({
@@ -120,4 +121,103 @@ test('a compaction re-arms the context alerts; a skipped one does not', async ($
   await $.session.measure(reading(91, 10, 10) as any)
 
   expect(toasts).toEqual(['Context window at 91% · consider /compact', 'Context window at 91% · consider /compact'])
+})
+
+test('which sound plays for which alerts', () => {
+  const low = { isTop: false }
+  const top = { isTop: true }
+  expect(soundFor([low], 'all')).toBe('sounds/alert.wav')
+  expect(soundFor([low, top], 'all')).toBe('sounds/alert-top.wav')
+  expect(soundFor([low], 'top')).toBeUndefined()
+  expect(soundFor([top], 'top')).toBe('sounds/alert-top.wav')
+  expect(soundFor([top], 'off')).toBeUndefined()
+  expect(soundFor([], 'all')).toBeUndefined()
+})
+
+// The machine beneath the plugin: what /proc/version says, which commands
+// exist, and every command and clip played.
+function machine(on: Parameters<TestBody>[1], kind: 'wsl' | 'linux' | 'mac') {
+  const runs: string[][] = []
+  const clips: string[] = []
+  on('fs.read', (_, e) => {
+    if (kind === 'mac') throw new Error('ENOENT')
+    return { value: kind === 'wsl' ? 'Linux version 6.18 microsoft-standard-WSL2' : 'Linux version 6.8 generic' }
+  })
+  on('process.run', (_, e) => {
+    const argv = [...e.argv]
+    runs.push(argv)
+    const found = argv[0] === 'sh' && (kind === 'wsl' ? /powershell\.exe/.test(argv[2] ?? '') : /paplay/.test(argv[2] ?? ''))
+    const stdout = argv[0] === 'wslpath' ? 'E:\\plugin\\sound.wav\n' : ''
+    return { value: { exitCode: argv[0] === 'sh' ? (found ? 0 : 1) : 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('audio.play', (_, e) => {
+    clips.push(String((e.clip as { asset?: string }).asset))
+    return { value: undefined }
+  })
+  return { runs, clips, played: () => runs.filter(r => r[0] !== 'sh' && r[0] !== 'wslpath') }
+}
+
+async function crossTop($: Parameters<TestBody>[0]) {
+  await $.session.measure(reading(10, 95, 10) as any)
+}
+
+test('on WSL the chime plays through Windows', async ($, on) => {
+  const { clock } = world(on)
+  const m = machine(on, 'wsl')
+  await crossTop($)
+  await clock.advance(1)
+  const played = m.played()
+  expect(played).toHaveLength(1)
+  expect(played[0]?.[0]).toBe('powershell.exe')
+  expect(played[0]?.at(-1)).toBe("(New-Object Media.SoundPlayer 'E:\\plugin\\sound.wav').PlaySync()")
+  expect(m.runs.some(r => r[0] === 'wslpath' && /sounds\/alert-top\.wav$/.test(r.at(-1) ?? ''))).toBe(true)
+})
+
+test('on Linux the first player found plays it', async ($, on) => {
+  const { clock } = world(on)
+  const m = machine(on, 'linux')
+  await crossTop($)
+  await clock.advance(1)
+  expect(m.played()).toHaveLength(1)
+  expect(m.played()[0]?.[0]).toBe('paplay')
+  expect(m.played()[0]?.[1]).toMatch(/sounds\/alert-top\.wav$/)
+})
+
+test('on macOS Claude Code plays the clip', async ($, on) => {
+  const { clock } = world(on)
+  const m = machine(on, 'mac')
+  await crossTop($)
+  await clock.advance(1)
+  expect(m.played()).toHaveLength(0)
+  expect(m.clips).toEqual(['sounds/alert-top.wav'])
+})
+
+test('Alert sound off plays nothing; top plays only at the highest level', { options: { sound: 'top' } }, async ($, on) => {
+  const { clock } = world(on)
+  const m = machine(on, 'mac')
+  await $.session.measure(reading(10, 72, 10) as any)
+  await clock.advance(1)
+  expect(m.clips).toEqual([])
+  await crossTop($)
+  await clock.advance(1)
+  expect(m.clips).toEqual(['sounds/alert-top.wav'])
+})
+
+test('no sound when it is off', { options: { sound: 'off' } }, async ($, on) => {
+  const { clock } = world(on)
+  const m = machine(on, 'wsl')
+  await crossTop($)
+  await clock.advance(1)
+  expect(m.played()).toEqual([])
+  expect(m.clips).toEqual([])
+})
+
+test('/alert-thresholds sound plays both chimes', async ($, on) => {
+  const { clock } = world(on)
+  const m = machine(on, 'mac')
+  const done = $.command.run({ command: 'alert-thresholds', args: 'sound' } as any)
+  await clock.advance(1000)
+  const result = (await done) as { text?: string }
+  expect(m.clips).toEqual(['sounds/alert.wav', 'sounds/alert-top.wav'])
+  expect(result.text).toMatch(/Played the alert sound/)
 })

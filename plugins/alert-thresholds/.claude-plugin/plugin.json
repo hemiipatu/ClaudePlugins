@@ -1,6 +1,6 @@
 {
   "name": "alert-thresholds",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Toasts when the context window or the 5-hour or 7-day limit crosses a level you choose, once per level",
   "author": { "name": "hemiipatu" },
   "license": "GPL-3.0-only",
@@ -30,6 +30,13 @@
       "title": "Watch 7-day limit",
       "description": "Alert when the 7-day limit fills",
       "default": true
+    },
+    "sound": {
+      "type": "string",
+      "title": "Alert sound",
+      "description": "Play a chime with alerts: all of them, only your highest level, or none",
+      "default": "all",
+      "options": ["all", "top", "off"]
     },
     "compactHint": {
       "type": "boolean",
