@@ -1,10 +1,16 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, SessionUsage } from 'claude-code'
+import type { EngineInterface, Register, SessionUsage } from 'claude-code'
 
 import type { Meter, Usage } from '../types'
 
 const usage = atom({ plugin: 'usage-bars', key: 'usage' } as const, null)
 const isHidden = atom({ plugin: 'usage-bars', key: 'isHidden' } as const, false)
+// The reset labels as last drawn; a change redraws the band, so the countdown
+// moves on while you are idle without redrawing every minute.
+const resetKey = atom({ plugin: 'usage-bars', key: 'resetKey' } as const, '')
+
+// How often the reset countdown is checked.
+const COUNTDOWN_MS = 60_000
 
 const LIMIT_SHORT: Record<string, string> = {
   five_hour: '5h',
@@ -98,8 +104,7 @@ function contextPercent(c: SessionUsage['context']): number | undefined {
 export function toUsage(u: Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'>, prev: Usage | null): Usage {
   const meters: Meter[] = []
   const lastContext = prev?.meters.find(m => m.short === 'context')
-  const k = u.context.tokens ? `${Math.round(u.context.tokens / 1000)}k/${Math.round(u.context.window / 1000)}k` : lastContext?.note
-  meters.push({ label: 'Context window', short: 'context', percent: contextPercent(u.context) ?? lastContext?.percent, note: k })
+  meters.push({ label: 'Context window', short: 'context', percent: contextPercent(u.context) ?? lastContext?.percent })
   for (const r of u.rateLimits) {
     meters.push({ label: LIMIT_LABELS[r.kind] ?? r.kind, short: LIMIT_SHORT[r.kind] ?? r.kind, percent: r.percentUsed, resetsAt: r.resetsAt })
   }
@@ -110,6 +115,18 @@ export function toUsage(u: Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'>
     // Once a plan limit is seen the session is on a subscription for good.
     isSubscription: prev?.isSubscription === true || u.rateLimits.some(r => PLAN_LIMITS.has(r.kind)),
   }
+}
+
+/** Stores a reading, skipping the write (and the redraw) when nothing drawn changed. */
+async function record($: EngineInterface, u: Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'>) {
+  const prev = await read($, usage)
+  if (prev !== null && JSON.stringify(toUsage(u, prev)) === JSON.stringify(prev)) return
+  await update($, usage, p => toUsage(u, p))
+}
+
+/** The reset labels as they read at `now`, joined: what the countdown would redraw. */
+export function resetLabels(u: Usage | null, now: number): string {
+  return u?.meters.map(m => resetIn(m.resetsAt, now) ?? '').join('|') ?? ''
 }
 
 function tone(p: number | undefined) {
@@ -156,20 +173,27 @@ export function layout(
   const target = Math.min(room, Math.floor(cols * share))
   const n = u.meters.length
 
-  const fit = (d: Detail, space: number): Layout => {
-    const parts = u.meters.map(m => {
+  const gaps = Math.max(0, n - 1)
+  // Computed once per render: reset times, percentages and the cost text.
+  const resets = u.meters.map(m => resetIn(m.resetsAt, now))
+  const pcts = u.meters.map(m => (m.percent === undefined ? ' --%' : ` ${Math.round(m.percent)}%`))
+  const amount = u.usd === undefined ? undefined : formatCost(u.usd, currency, style, u.hasUnknownPrice)
+
+  // The text for one level of detail, measured once and tried at each space.
+  const texts = (d: Detail) => {
+    const parts = u.meters.map((m, i) => {
       const name = m.short ?? m.label
-      const r = d.reset === 'none' ? undefined : resetIn(m.resetsAt, now)
+      const r = d.reset === 'none' ? undefined : resets[i]
       const label = !r ? ` ${name}` : d.reset === 'long' ? ` ${name}${g.sep}resets ${r}` : ` ${name} ${r}`
-      return { m, label, pct: m.percent === undefined ? ' --%' : ` ${Math.round(m.percent)}%` }
+      return { m, label, pct: pcts[i] ?? '' }
     })
     // The cost trails the last bar after a separator dot; alone, it stands bare.
-    const amount = formatCost(u.usd ?? 0, currency, style, u.hasUnknownPrice)
-    const cost = d.cost && u.usd !== undefined ? (n > 0 ? `${g.sep}${amount}` : amount) : undefined
-
-    const gaps = Math.max(0, n - 1)
+    const cost = d.cost && amount !== undefined ? (n > 0 ? `${g.sep}${amount}` : amount) : undefined
     const text = parts.reduce((s, p) => s + p.label.length + p.pct.length, 0) + (cost?.length ?? 0)
+    return { parts, cost, text }
+  }
 
+  const fit = ({ parts, cost, text }: ReturnType<typeof texts>, space: number): Layout => {
     // One unit per bar and per gap, from what the text leaves of the space.
     const unit = n === 0 ? 0 : Math.floor((space - text) / (n + gaps))
     const w = n === 0 ? 0 : Math.max(BAR_MIN, Math.min(BAR_MAX, unit))
@@ -189,14 +213,16 @@ export function layout(
     cost: show.cost && d.cost,
   }) as Detail)
 
-  let row = fit({ reset: 'none', cost: false }, room)
+  let row: Layout | undefined
   for (const d of details) {
+    const t = texts(d)
     for (const space of [target, room]) {
-      row = fit(d, space)
+      row = fit(t, space)
       if (row.fits) return row
     }
   }
-  return { ...row, fits: false }
+  // Nothing fits even bare: the barest row, flagged so it wraps.
+  return { ...(row ?? fit(texts({ reset: 'none', cost: false }), room)), fits: false }
 }
 
 export const register: Register = (on, options) => {
@@ -213,18 +239,25 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'usage-bars', description: 'Show or hide the usage bars' })
     const result = await next(e)
-    const u = await $.session.usage()
-    await update($, usage, prev => toUsage(u, prev))
+    await record($, await $.session.usage())
+
+    // Moves the reset countdown on while idle: redraws only when a label changes.
+    $.clock.every(COUNTDOWN_MS, async () => {
+      const labels = resetLabels(await read($, usage), await $.clock.now())
+      if (labels !== (await read($, resetKey))) await update($, resetKey, () => labels)
+    })
     return result
   })
 
   on('session.measure', async ($, e, next) => {
-    await update($, usage, prev => toUsage(e, prev))
+    await record($, e)
     return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const u = await read($, usage)
+    // Read so the countdown's label changes redraw the band.
+    await read($, resetKey)
     if (e.props.hasSurvey || u === null || (await read($, isHidden))) return next(e)
     const shown: Show = { ...show, cost: isCostShown(u, show.cost, costOnSubscription) }
     if (u.meters.length === 0 && !shown.cost) return next(e)
@@ -246,8 +279,8 @@ export const register: Register = (on, options) => {
       >
         {row.cells.map((c, i) => (
           <Box key={c.key} flexDirection="row" flexShrink={0}>
-            <Text color={tone(c.percent)}>{g.full.repeat(c.filled)}</Text>
-            <Text dimColor>{g.empty.repeat(c.empty)}</Text>
+            {c.filled > 0 ? <Text color={tone(c.percent)}>{g.full.repeat(c.filled)}</Text> : null}
+            {c.empty > 0 ? <Text dimColor>{g.empty.repeat(c.empty)}</Text> : null}
             <Text>{c.pct}</Text>
             <Text dimColor>{c.label}</Text>
             {row.cost && i === row.cells.length - 1 ? <Text dimColor>{row.cost}</Text> : null}

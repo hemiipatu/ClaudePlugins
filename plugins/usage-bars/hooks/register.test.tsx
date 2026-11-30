@@ -1,8 +1,8 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Usage } from '../types'
-import { formatCost, isCostShown, layout, parseCurrency, ROW_SHARE, toUsage } from './register'
+import { formatCost, isCostShown, layout, parseCurrency, resetLabels, ROW_SHARE, toUsage } from './register'
 
 const NOW = Date.parse('2026-11-29T12:00:00Z')
 const at = (hours: number) => new Date(NOW + hours * 3600_000).toISOString()
@@ -105,7 +105,6 @@ test('the context fill falls back to tokens over window, then to the last readin
   const reported = toUsage({ context: { tokens: 420_000, window: 1_000_000, percent: 42 }, rateLimits: LIMITS } as any, null)
   const later = toUsage({ context: { window: 1_000_000 }, rateLimits: LIMITS } as any, reported)
   expect(later.meters[0]?.percent).toBe(42)
-  expect(later.meters[0]?.note).toBe('420k/1000k')
 })
 
 test('the band draws an empty context bar before the first reply', async ($, on) => {
@@ -245,4 +244,49 @@ test('Show cost on subscriptions brings it back', { options: { showCostOnSubscri
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
   expect(await ui.find({ type: 'Text', text: /~\$1\.50/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('reset labels change only when the drawn countdown would', () => {
+  const u = toUsage({ context: { window: 1_000_000 }, rateLimits: LIMITS, cost: { usd: 0 } } as any, null)
+  expect(resetLabels(u, NOW)).toBe('|2h|16h')
+  expect(resetLabels(u, NOW + 60_000)).toBe('|2h|16h')
+  expect(resetLabels(u, NOW + 95 * 60_000)).toBe('|25m|14h')
+  expect(resetLabels(null, NOW)).toBe('')
+})
+
+// A session started through the engine, its usage answered by the test.
+function session(on: Parameters<TestBody>[1], reading: unknown) {
+  const clock = mock.clock(on, { now: NOW })
+  const writes: string[] = []
+  on('command.register', () => ({ value: { command: 'usage-bars' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: reading as any }))
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('state.set', (_, e, next) => {
+    writes.push(String((e as any).key ?? (e as any).ref?.key))
+    return next(e)
+  })
+  return { clock, writes }
+}
+
+const READING = { startedAt: NOW, context: { window: 1_000_000, tokens: 30_000, percent: 3 }, rateLimits: LIMITS, cost: { usd: 0.5 } }
+
+test('the reset countdown moves on while idle', async ($, on) => {
+  const { clock } = session(on, READING)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
+  expect(await ui.find({ type: 'Text', text: / 5h · resets 2h/ })).toBeDefined()
+  await clock.advance(95 * 60_000)
+  expect(await ui.find({ type: 'Text', text: / 5h · resets 25m/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a reading that changes nothing drawn is not written again', async ($, on) => {
+  const { writes } = session(on, READING)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const before = writes.filter(k => k === 'usage').length
+  await $.session.measure({ ...READING, changed: ['cost'] } as any)
+  expect(writes.filter(k => k === 'usage').length).toBe(before)
+  await $.session.measure({ ...READING, cost: { usd: 0.9 }, changed: ['cost'] } as any)
+  expect(writes.filter(k => k === 'usage').length).toBe(before + 1)
 })

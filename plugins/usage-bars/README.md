@@ -107,10 +107,12 @@ session.start hook reads $.session.usage()
 Each API response raises session.measure
         ↓
 Context %, rate limits and cost stored in session state
+(skipped when nothing drawn changed, so no needless redraws)
         ↓
 ui.render hook on AbovePrompt draws the bars
         ↓
-Reset countdowns recomputed on every redraw
+Once a minute, reset times are checked; the bars redraw
+only when a label changes (resets 2h → resets 1h)
 ```
 
 ## 📁 Directory Structure
