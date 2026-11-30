@@ -30,10 +30,30 @@ export function parseCurrency(v: unknown): Currency {
   return c === 'GBP' || c === 'EUR' ? c : 'USD'
 }
 
-/** The cost as shown: `~$1.84`, or `~USD 1.84` in the ascii style. */
-export function formatCost(usd: number, currency: Currency, style: Style): string {
-  const amount = (usd * RATES[currency]).toFixed(2)
-  return style === 'ascii' ? `~${currency} ${amount}` : `~${SYMBOLS[currency]}${amount}`
+/**
+ * The cost as shown: `~$1.84`, or `~USD 1.84` in the ascii style. Under a cent
+ * (but above nothing) it is `<$0.01`, not a misleading `~$0.00`. A `?` marks a
+ * cost that includes a model priced at another model's rates.
+ */
+export function formatCost(usd: number, currency: Currency, style: Style, hasUnknownPrice = false): string {
+  const value = usd * RATES[currency]
+  const unit = style === 'ascii' ? `${currency} ` : SYMBOLS[currency]
+  const text = value > 0 && value < 0.005 ? `<${unit}0.01` : `~${unit}${value.toFixed(2)}`
+  return hasUnknownPrice ? `${text}?` : text
+}
+
+// Subscriptions report these windows; API billing reports none.
+const PLAN_LIMITS = new Set(['five_hour', 'seven_day'])
+
+/**
+ * Whether the cost is drawn. On a subscription the figure is no charge at all,
+ * so it is hidden unless asked for; before the billing kind is known, a cost
+ * of nothing is hidden too, so it does not show and then vanish.
+ */
+export function isCostShown(u: Usage, showCost: boolean, onSubscription: boolean): boolean {
+  if (!showCost || u.usd === undefined) return false
+  if (u.isSubscription) return onSubscription
+  return u.usd > 0
 }
 
 // Default share of the width the row takes, so it scales with the terminal.
@@ -83,7 +103,13 @@ export function toUsage(u: Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'>
   for (const r of u.rateLimits) {
     meters.push({ label: LIMIT_LABELS[r.kind] ?? r.kind, short: LIMIT_SHORT[r.kind] ?? r.kind, percent: r.percentUsed, resetsAt: r.resetsAt })
   }
-  return { meters, usd: u.cost?.usd }
+  return {
+    meters,
+    usd: u.cost?.usd,
+    hasUnknownPrice: u.cost?.hasUnknownPrice === true,
+    // Once a plan limit is seen the session is on a subscription for good.
+    isSubscription: prev?.isSubscription === true || u.rateLimits.some(r => PLAN_LIMITS.has(r.kind)),
+  }
 }
 
 function tone(p: number | undefined) {
@@ -138,7 +164,7 @@ export function layout(
       return { m, label, pct: m.percent === undefined ? ' --%' : ` ${Math.round(m.percent)}%` }
     })
     // The cost trails the last bar after a separator dot; alone, it stands bare.
-    const amount = formatCost(u.usd ?? 0, currency, style)
+    const amount = formatCost(u.usd ?? 0, currency, style, u.hasUnknownPrice)
     const cost = d.cost && u.usd !== undefined ? (n > 0 ? `${g.sep}${amount}` : amount) : undefined
 
     const gaps = Math.max(0, n - 1)
@@ -180,6 +206,8 @@ export const register: Register = (on, options) => {
   // Shown unless set to false (or "false", as a hand-edited settings file may hold).
   const isOn = (v: unknown) => v !== false && v !== 'false'
   const show: Show = { resets: isOn(options?.showResets), cost: isOn(options?.showCost) }
+  // Off unless set to true: on a subscription the cost is not a charge.
+  const costOnSubscription = options?.showCostOnSubscription === true || options?.showCostOnSubscription === 'true'
   const currency = parseCurrency(options?.currency)
 
   on('session.start', async ($, e, next) => {
@@ -198,12 +226,13 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const u = await read($, usage)
     if (e.props.hasSurvey || u === null || (await read($, isHidden))) return next(e)
-    if (u.meters.length === 0 && (u.usd === undefined || !show.cost)) return next(e)
+    const shown: Show = { ...show, cost: isCostShown(u, show.cost, costOnSubscription) }
+    if (u.meters.length === 0 && !shown.cost) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
     const g = GLYPHS[style]
     const cols = e.props.bodyColumns
-    const row = layout(u, cols, style, await $.clock.now(), share, show, currency)
+    const row = layout(u, cols, style, await $.clock.now(), share, shown, currency)
 
     // Items never shrink: a row too wide for even the barest layout wraps onto
     // a second line instead of being squeezed or clipped at both ends.

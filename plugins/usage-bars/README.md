@@ -21,7 +21,7 @@
 
 1. **Shows context window fill** as a percentage of the current model's window
 2. **Shows 5-hour and 7-day rate limits** with a live countdown to each reset (Claude subscriptions)
-3. **Shows the session's estimated cost** in US dollars, pounds or euros, marked with `~` as an estimate
+3. **Shows the session's estimated cost** on API billing, in US dollars, pounds or euros, marked with `~` as an estimate (hidden on a subscription, where it is not a charge)
 4. **Colours each bar by level:** green below 70%, yellow from 70%, red from 90%
 5. **Scales with the terminal:** the row takes 65% of the width (adjustable), with bars and gaps growing and shrinking together as you resize; on narrow screens it shortens reset times rather than cutting a bar off
 6. **Offers an ASCII style** for terminals or fonts that draw box-drawing characters wrongly
@@ -29,7 +29,7 @@
 ## ⚙️ Requirements
 
 - **Claude Code 2.1.332 or newer** (terminal)
-- **A Claude subscription** for the 5h and 7d bars; on API billing only the context bar and cost appear
+- **A Claude subscription** for the 5h and 7d bars; on API billing the context bar and the cost appear instead
 - **A font with box-drawing characters** (`━` and `─`), which almost every terminal font has; otherwise set **Bar style** to `ascii`
 
 ## 🚀 Quick Start
@@ -149,7 +149,7 @@ usage-bars/
 
 ### Where Settings Live
 
-The plugin has five settings: **Bar style**, **Row width**, **Currency**, **Show resets** and **Show cost**. Where you change them depends on how it is loaded:
+The plugin has six settings: **Bar style**, **Row width**, **Currency**, **Show resets**, **Show cost** and **Show cost on subscriptions**. Where you change them depends on how it is loaded:
 
 | Loaded with | Change settings in |
 |-------------|--------------------|
@@ -167,7 +167,8 @@ A local copy loaded with `--plugin-dir` is not listed as installed in `/plugin`,
         "barStyle": "line",
         "showResets": true,
         "showCost": true,
-        "currency": "USD"
+        "currency": "USD",
+        "showCostOnSubscription": false
       }
     }
   }
@@ -189,6 +190,8 @@ Set **Show resets** or **Show cost** to `false` (see Where Settings Live). A hid
 
 Hiding them also leaves more room for the bars.
 
+On a subscription the cost is hidden even with **Show cost** on; see Reading the Cost.
+
 ### Choosing the Bar Style
 
 Set **Bar style** (see Where Settings Live):
@@ -199,6 +202,19 @@ Set **Bar style** (see Where Settings Live):
 | `ascii` | `=====-----` | Bars look doubled, misaligned or show as boxes |
 
 `ascii` also swaps `·` for `|` and the currency symbol for its code (`USD `, `GBP `, `EUR `), so the row is plain ASCII.
+
+### Reading the Cost
+
+The cost is Claude Code's own estimate, priced locally at list prices. It is not billing data.
+
+| You see | It means |
+|---------|----------|
+| `~$1.84` | About $1.84 so far this session |
+| `<$0.01` | More than nothing, but under a cent |
+| `~$1.84?` | Part of the session used a model Claude Code has no price for, so it was costed at another model's rates; the real figure may differ (as `/cost` notes) |
+| No cost | You are on a subscription (see below), **Show cost** is off, or there is no reading yet |
+
+**On a subscription** (Pro or Max), usage inside your plan is not charged per dollar, so the figure would only be what the same usage would cost on the API. The plugin treats the session as a subscription once a 5-hour or 7-day limit is reported, and hides the cost. To see it anyway, as an "API value", turn on **Show cost on subscriptions**.
 
 ### Choosing the Currency
 
@@ -270,6 +286,15 @@ The row is measured character by character against the width Claude Code gives i
 **Problem:** No 5h or 7d bars
 
 **Solution:** Rate-limit windows are reported only on a Claude subscription. API billing has none.
+
+### The cost doesn't show
+
+**Problem:** The bars show but there is no cost after the last one
+
+**Solutions:**
+1. **On a subscription this is intended:** turn on **Show cost on subscriptions** to see what the usage would cost on the API
+2. **Check Show cost is on** (see Where Settings Live)
+3. **Send a message:** on API billing the cost appears with the first reading above $0.00
 
 ### Cost looks wrong
 

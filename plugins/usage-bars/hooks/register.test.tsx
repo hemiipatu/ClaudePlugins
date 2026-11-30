@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Usage } from '../types'
-import { formatCost, layout, parseCurrency, ROW_SHARE, toUsage } from './register'
+import { formatCost, isCostShown, layout, parseCurrency, ROW_SHARE, toUsage } from './register'
 
 const NOW = Date.parse('2026-11-29T12:00:00Z')
 const at = (hours: number) => new Date(NOW + hours * 3600_000).toISOString()
@@ -193,5 +193,56 @@ test('USD is the default currency', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
   expect(await ui.find({ type: 'Text', text: /~\$1234\.56/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a cost under a cent reads <$0.01, not ~$0.00', () => {
+  expect(formatCost(0.00026, 'USD', 'line')).toBe('<$0.01')
+  expect(formatCost(0.00026, 'GBP', 'ascii')).toBe('<GBP 0.01')
+  expect(formatCost(0.006, 'USD', 'line')).toBe('~$0.01')
+  expect(formatCost(0, 'USD', 'line')).toBe('~$0.00')
+})
+
+test('a cost with an unpriced model is marked with ?', () => {
+  expect(formatCost(1.84, 'USD', 'line', true)).toBe('~$1.84?')
+  expect(formatCost(0.001, 'USD', 'line', true)).toBe('<$0.01?')
+  const u = toUsage({ context: { window: 1_000_000 }, rateLimits: [], cost: { usd: 1.84, hasUnknownPrice: true } } as any, null)
+  expect(layout(u, 160, 'line', NOW).cost).toBe(' · ~$1.84?')
+})
+
+test('the cost hides on a subscription unless asked for, and shows on API billing', () => {
+  const sub = toUsage({ context: { window: 1_000_000 }, rateLimits: LIMITS, cost: { usd: 1.5 } } as any, null)
+  const api = toUsage({ context: { window: 1_000_000 }, rateLimits: [], cost: { usd: 1.5 } } as any, null)
+  const fresh = toUsage({ context: { window: 1_000_000 }, rateLimits: [], cost: { usd: 0 } } as any, null)
+  expect(sub.isSubscription).toBe(true)
+  expect(isCostShown(sub, true, false)).toBe(false)
+  expect(isCostShown(sub, true, true)).toBe(true)
+  expect(isCostShown(api, true, false)).toBe(true)
+  expect(isCostShown(api, false, true)).toBe(false)
+  // Before the first reading, nothing is shown rather than a $0.00 that vanishes.
+  expect(isCostShown(fresh, true, false)).toBe(false)
+  // A later reading without limits keeps the session a subscription.
+  expect(toUsage({ context: { window: 1_000_000 }, rateLimits: [], cost: { usd: 2 } } as any, sub).isSubscription).toBe(true)
+})
+
+function seedWith(on: Parameters<TestBody>[1], usage: unknown) {
+  on('clock.now', () => ({ value: NOW }))
+  on('state.get', (_, e) => ({ value: { value: e.key === 'usage' ? usage : false, version: 1 } }))
+}
+
+const SUB = { meters: WIDEST.meters, usd: 1.5, isSubscription: true }
+
+test('on a subscription the band draws no cost and no trailing dot by default', async ($, on) => {
+  seedWith(on, SUB)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
+  expect(await ui.find({ type: 'Text', text: / 7d/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('Show cost on subscriptions brings it back', { options: { showCostOnSubscription: true } }, async ($, on) => {
+  seedWith(on, SUB)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
+  expect(await ui.find({ type: 'Text', text: /~\$1\.50/ })).toBeDefined()
   await ui.unmount()
 })

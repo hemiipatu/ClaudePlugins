@@ -38,6 +38,12 @@
       "title": "Show cost",
       "description": "Show the session's estimated cost after the last bar",
       "default": true
+    },
+    "showCostOnSubscription": {
+      "type": "boolean",
+      "title": "Show cost on subscriptions",
+      "description": "Also show the cost on a Claude subscription, where it is what the usage would cost on the API, not a charge",
+      "default": false
     }
   }
 }
