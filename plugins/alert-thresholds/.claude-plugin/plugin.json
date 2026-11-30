@@ -1,0 +1,41 @@
+{
+  "name": "alert-thresholds",
+  "version": "0.1.0",
+  "description": "Toasts when the context window or the 5-hour or 7-day limit crosses a level you choose, once per level",
+  "author": { "name": "hemiipatu" },
+  "license": "GPL-3.0-only",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "levels": {
+      "type": "string",
+      "title": "Alert levels",
+      "description": "Percentages that raise an alert, lowest first",
+      "default": "70,90",
+      "options": ["50,75,90", "70,90", "75,90", "80,95", "90"]
+    },
+    "watchContext": {
+      "type": "boolean",
+      "title": "Watch context window",
+      "description": "Alert when the context window fills",
+      "default": true
+    },
+    "watchFiveHour": {
+      "type": "boolean",
+      "title": "Watch 5-hour limit",
+      "description": "Alert when the 5-hour limit fills",
+      "default": true
+    },
+    "watchSevenDay": {
+      "type": "boolean",
+      "title": "Watch 7-day limit",
+      "description": "Alert when the 7-day limit fills",
+      "default": true
+    },
+    "compactHint": {
+      "type": "boolean",
+      "title": "Suggest /compact",
+      "description": "Add a /compact suggestion to the context alert at the highest level",
+      "default": true
+    }
+  }
+}

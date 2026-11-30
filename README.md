@@ -78,6 +78,7 @@ Click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `
 | Plugin | Description | Install |
 |--------|-------------|---------|
 | [usage-bars](plugins/usage-bars/README.md) | Minimal usage bars above the prompt: context window, 5-hour and 7-day limits, session cost | `/plugin install usage-bars --marketplace hemiipatu/ClaudePlugins` |
+| [alert-thresholds](plugins/alert-thresholds/README.md) | Toasts when the context window or the 5-hour or 7-day limit crosses a level you choose | `/plugin install alert-thresholds --marketplace hemiipatu/ClaudePlugins` |
 
 ## 🏗️ Architecture Diagram
 
@@ -102,7 +103,13 @@ ClaudePlugins/
 ├── .claude-plugin/
 │   └── marketplace.json                (Lists every plugin)
 ├── plugins/
-│   └── usage-bars/                     (Usage bars above the prompt)
+│   ├── usage-bars/                     (Usage bars above the prompt)
+│   │   ├── .claude-plugin/
+│   │   │   └── plugin.json
+│   │   ├── hooks/
+│   │   ├── types/
+│   │   └── README.md
+│   └── alert-thresholds/               (Toasts at usage levels)
 │       ├── .claude-plugin/
 │       │   └── plugin.json
 │       ├── hooks/
@@ -183,6 +190,7 @@ Then run `/reload-plugins` in Claude Code.
 |------|---------|----------|
 | `.claude-plugin/marketplace.json` | Marketplace listing | Claude Code |
 | `plugins/usage-bars/` | Usage bars plugin | Claude Code |
+| `plugins/alert-thresholds/` | Usage alerts plugin | Claude Code |
 | `LICENSE` | GPL v3 License | All |
 | `README.md` | This file | All |
 
