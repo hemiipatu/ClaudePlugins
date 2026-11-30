@@ -1,0 +1,38 @@
+name: Check plugins
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-plugins-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Claude Code ${{ matrix.claude }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version the READMEs support, and the newest release.
+        claude: ['2.1.332', 'latest']
+    env:
+      DISABLE_AUTOUPDATER: '1'
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Claude Code ${{ matrix.claude }}
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "${{ matrix.claude }}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Validate and test every plugin
+        run: bash scripts/check-plugins.sh

@@ -8,6 +8,7 @@
 [![Maintenance](https://img.shields.io/badge/maintained%3f-yes-green.svg?style=for-the-badge)](https://github.com/hemiipatu/claudeplugins/graphs/commit-activity)
 ![GitHub contributors](https://img.shields.io/github/contributors/hemiipatu/claudeplugins?style=for-the-badge)
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/m/hemiipatu/claudeplugins?style=for-the-badge)
+[![Check plugins](https://img.shields.io/github/actions/workflow/status/hemiipatu/ClaudePlugins/check-plugins.yml?branch=master&label=checks&style=for-the-badge)](https://github.com/hemiipatu/ClaudePlugins/actions/workflows/check-plugins.yml)
 
 ## 📋 Overview
 
@@ -100,6 +101,9 @@ Plugin loads in the current and future sessions
 
 ```
 ClaudePlugins/
+├── .github/
+│   └── workflows/
+│       └── check-plugins.yml           (CI: validate and test every plugin)
 ├── .claude-plugin/
 │   └── marketplace.json                (Lists every plugin)
 ├── plugins/
@@ -115,6 +119,8 @@ ClaudePlugins/
 │       ├── hooks/
 │       ├── types/
 │       └── README.md
+├── scripts/
+│   └── check-plugins.sh                (The checks CI runs; runnable locally)
 ├── LICENSE
 └── README.md
 ```
@@ -144,11 +150,27 @@ ClaudePlugins/
    ```json
    { "name": "<plugin>", "source": "./plugins/<plugin>", "description": "<one line>" }
    ```
-3. Validate it:
+3. Check it (validation, type errors and tests):
    ```bash
-   claude plugin validate plugins/<plugin>
+   bash scripts/check-plugins.sh <plugin>
    ```
 4. Add a row to the Available Plugins table above
+
+### Checks (CI)
+
+Every push to `master` and every pull request runs `.github/workflows/check-plugins.yml`. It installs Claude Code twice, once at **2.1.332** (the oldest supported version) and once at **latest**, and runs `scripts/check-plugins.sh`, which fails when:
+
+- `claude plugin validate` fails for the marketplace or any plugin
+- A plugin has TypeScript errors (validate reports these only as warnings)
+- A plugin's tests fail (`claude plugin test`)
+- `marketplace.json` and the `plugins/` folders disagree (a folder not listed, a listed plugin with no folder, or a name mismatch)
+
+Run the same checks locally before pushing; no login is needed:
+
+```bash
+bash scripts/check-plugins.sh             # every plugin
+bash scripts/check-plugins.sh usage-bars  # one plugin
+```
 
 ## 🐛 Troubleshooting
 
@@ -191,6 +213,8 @@ Then run `/reload-plugins` in Claude Code.
 | `.claude-plugin/marketplace.json` | Marketplace listing | Claude Code |
 | `plugins/usage-bars/` | Usage bars plugin | Claude Code |
 | `plugins/alert-thresholds/` | Usage alerts plugin | Claude Code |
+| `scripts/check-plugins.sh` | Validates and tests every plugin | Bash |
+| `.github/workflows/check-plugins.yml` | Runs the checks on push and pull request | GitHub Actions |
 | `LICENSE` | GPL v3 License | All |
 | `README.md` | This file | All |
 
