@@ -14,14 +14,14 @@
 **usage-bars** is a Claude Code plugin (mod), part of the [ClaudePlugins](../../README.md) marketplace, that adds a single, centred row of usage bars directly above the prompt box in the terminal. Instead of running `/cost` or `/context` to check where you stand, the figures are always in view while you work.
 
 ```
-━━────── 21% context         ━━━━━━── 78% 5h · resets 2h         ━━────── 27% 7d · resets 4d · ~£1.45
+━━────── 21% context         ━━━━━━── 78% 5h · resets 2h         ━━────── 27% 7d · resets 4d · ~$1.84
 ```
 
 ### What It Does
 
 1. **Shows context window fill** as a percentage of the current model's window
 2. **Shows 5-hour and 7-day rate limits** with a live countdown to each reset (Claude subscriptions)
-3. **Shows the session's estimated cost** in pounds, marked with `~` as an estimate
+3. **Shows the session's estimated cost** in US dollars, pounds or euros, marked with `~` as an estimate
 4. **Colours each bar by level:** green below 70%, yellow from 70%, red from 90%
 5. **Scales with the terminal:** the row takes 65% of the width (adjustable), with bars and gaps growing and shrinking together as you resize; on narrow screens it shortens reset times rather than cutting a bar off
 6. **Offers an ASCII style** for terminals or fonts that draw box-drawing characters wrongly
@@ -149,7 +149,7 @@ usage-bars/
 
 ### Where Settings Live
 
-The plugin has four settings: **Bar style**, **Row width**, **Show resets** and **Show cost**. Where you change them depends on how it is loaded:
+The plugin has five settings: **Bar style**, **Row width**, **Currency**, **Show resets** and **Show cost**. Where you change them depends on how it is loaded:
 
 | Loaded with | Change settings in |
 |-------------|--------------------|
@@ -166,7 +166,8 @@ A local copy loaded with `--plugin-dir` is not listed as installed in `/plugin`,
         "rowWidth": "50",
         "barStyle": "line",
         "showResets": true,
-        "showCost": true
+        "showCost": true,
+        "currency": "USD"
       }
     }
   }
@@ -181,8 +182,8 @@ Set **Show resets** or **Show cost** to `false` (see Where Settings Live). A hid
 
 | Show resets | Show cost | Last bar reads |
 |-------------|-----------|----------------|
-| ✔ | ✔ | `35% 7d · resets 16h · ~£0.00` |
-| ✘ | ✔ | `35% 7d · ~£0.00` |
+| ✔ | ✔ | `35% 7d · resets 16h · ~$0.00` |
+| ✘ | ✔ | `35% 7d · ~$0.00` |
 | ✔ | ✘ | `35% 7d · resets 16h` |
 | ✘ | ✘ | `35% 7d` |
 
@@ -197,15 +198,23 @@ Set **Bar style** (see Where Settings Live):
 | `line` (default) | `━━━━━─────` | Your terminal font draws box-drawing characters at single width |
 | `ascii` | `=====-----` | Bars look doubled, misaligned or show as boxes |
 
-`ascii` also swaps `·` for `|` and `£` for `GBP `, so the row is plain ASCII.
+`ascii` also swaps `·` for `|` and the currency symbol for its code (`USD `, `GBP `, `EUR `), so the row is plain ASCII.
 
-### Changing the Currency Rate
+### Choosing the Currency
 
-Claude Code reports cost in US dollars. The plugin converts it with a fixed rate:
+Set **Currency** (see Where Settings Live):
+
+| Value | Shows | ascii style |
+|-------|-------|-------------|
+| `USD` (default) | `~$1.84` | `~USD 1.84` |
+| `GBP` | `~£1.45` | `~GBP 1.45` |
+| `EUR` | `~€1.69` | `~EUR 1.69` |
+
+Claude Code reports cost in US dollars, so `USD` is shown as reported. `GBP` and `EUR` are converted at fixed rates, as the plugin makes no network requests to fetch live ones. Edit them to update:
 
 **`hooks/register.tsx`:**
 ```ts
-const USD_TO_GBP = 0.79  // Change to the current rate
+export const RATES: Record<Currency, number> = { USD: 1, GBP: 0.79, EUR: 0.92 }
 ```
 
 ### Changing Colour Thresholds
@@ -264,9 +273,9 @@ The row is measured character by character against the width Claude Code gives i
 
 ### Cost looks wrong
 
-**Problem:** The pound figure differs from your bill
+**Problem:** The cost figure differs from your bill
 
-**Solution:** The cost is Claude Code's local estimate at list prices, converted at a fixed rate. It is not billing data. On a subscription, usage inside your plan is not charged per dollar.
+**Solution:** The cost is Claude Code's local estimate at list prices; in `GBP` or `EUR` it is also converted at a fixed rate (see Choosing the Currency). It is not billing data. On a subscription, usage inside your plan is not charged per dollar.
 
 ### Some bars are missing (e.g. only 5h and 7d show)
 

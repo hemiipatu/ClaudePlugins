@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Usage } from '../types'
-import { layout, ROW_SHARE, toUsage } from './register'
+import { formatCost, layout, parseCurrency, ROW_SHARE, toUsage } from './register'
 
 const NOW = Date.parse('2026-11-29T12:00:00Z')
 const at = (hours: number) => new Date(NOW + hours * 3600_000).toISOString()
@@ -36,7 +36,7 @@ test('every meter fits on one line from 60 columns up, and the count is exact', 
 
 test('detail goes in order as the terminal narrows', () => {
   expect(layout(WIDEST, 160, 'line', NOW).cells[1]?.label).toBe(' 5h · resets 5h')
-  expect(layout(WIDEST, 160, 'line', NOW).cost).toBe(' · ~£975.30')
+  expect(layout(WIDEST, 160, 'line', NOW).cost).toBe(' · ~$1234.56')
   // 80-column terminal: the band gets 75.
   const narrow = layout(WIDEST, 75, 'line', NOW)
   expect(narrow.fits).toBe(true)
@@ -72,7 +72,7 @@ test('the drawn row keeps the context bar and cost at 75 and 155 columns', async
     const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns } })
     expect(await ui.find({ type: 'Text', text: / context/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: / 7d/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /£975\.30/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /\$1234\.56/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /━/ })).toBeDefined()
     await ui.unmount()
   }
@@ -81,7 +81,7 @@ test('the drawn row keeps the context bar and cost at 75 and 155 columns', async
 test('the ascii style draws no box-drawing characters', { options: { barStyle: 'ascii' } }, async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 115 } })
-  expect(await ui.find({ type: 'Text', text: /[━─·£]/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /[━─·$£€]/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /=/ })).toBeDefined()
   await ui.unmount()
 })
@@ -120,9 +120,9 @@ test('the band draws an empty context bar before the first reply', async ($, on)
 
 test('the cost trails the last bar after a dot, in both styles', async () => {
   const early = toUsage({ context: { window: 1_000_000 }, rateLimits: LIMITS, cost: { usd: 0 } } as any, null)
-  expect(layout(early, 155, 'line', NOW).cost).toBe(' · ~£0.00')
-  expect(layout(early, 155, 'ascii', NOW).cost).toBe(' | ~GBP 0.00')
-  expect(layout({ meters: [], usd: 1 }, 155, 'line', NOW).cost).toBe('~£0.79')
+  expect(layout(early, 155, 'line', NOW).cost).toBe(' · ~$0.00')
+  expect(layout(early, 155, 'ascii', NOW).cost).toBe(' | ~USD 0.00')
+  expect(layout({ meters: [], usd: 1 }, 155, 'line', NOW).cost).toBe('~$1.00')
 })
 
 test('the row keeps the same share of the width as the terminal resizes', () => {
@@ -157,8 +157,8 @@ test('hiding resets and cost removes them and their dots', () => {
     const row = layout(u, 200, 'line', NOW, ROW_SHARE, show)
     return row.cells.map(c => c.label).join('|') + (row.cost ?? '')
   }
-  expect(labels({ resets: true, cost: true })).toBe(' context| 5h · resets 2h| 7d · resets 16h · ~£0.00')
-  expect(labels({ resets: false, cost: true })).toBe(' context| 5h| 7d · ~£0.00')
+  expect(labels({ resets: true, cost: true })).toBe(' context| 5h · resets 2h| 7d · resets 16h · ~$0.00')
+  expect(labels({ resets: false, cost: true })).toBe(' context| 5h| 7d · ~$0.00')
   expect(labels({ resets: true, cost: false })).toBe(' context| 5h · resets 2h| 7d · resets 16h')
   expect(labels({ resets: false, cost: false })).toBe(' context| 5h| 7d')
 })
@@ -167,6 +167,31 @@ test('the Show resets and Show cost options reach the drawing', { options: { sho
   seed(on)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
   expect(await ui.find({ type: 'Text', text: / 7d/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /resets|£|·/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /resets|\$|·/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the cost converts to the chosen currency', () => {
+  expect(formatCost(2, 'USD', 'line')).toBe('~$2.00')
+  expect(formatCost(2, 'GBP', 'line')).toBe('~£1.58')
+  expect(formatCost(2, 'EUR', 'line')).toBe('~€1.84')
+  expect(formatCost(2, 'EUR', 'ascii')).toBe('~EUR 1.84')
+  expect(parseCurrency('gbp')).toBe('GBP')
+  expect(parseCurrency('JPY')).toBe('USD')
+  expect(parseCurrency(undefined)).toBe('USD')
+})
+
+test('the Currency option reaches the drawing', { options: { currency: 'EUR' } }, async ($, on) => {
+  seed(on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
+  expect(await ui.find({ type: 'Text', text: /~€1135\.80/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\$/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('USD is the default currency', async ($, on) => {
+  seed(on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 200 } })
+  expect(await ui.find({ type: 'Text', text: /~\$1234\.56/ })).toBeDefined()
   await ui.unmount()
 })

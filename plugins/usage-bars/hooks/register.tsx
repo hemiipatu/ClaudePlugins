@@ -18,8 +18,23 @@ const LIMIT_LABELS: Record<string, string> = {
   spend_limit: 'Spend limit',
 }
 
-// Fixed exchange rate for showing the cost in pounds; edit to update.
-const USD_TO_GBP = 0.79
+export type Currency = 'USD' | 'GBP' | 'EUR'
+
+// Claude Code reports cost in US dollars. The other currencies use these
+// fixed rates per dollar; edit them to update.
+export const RATES: Record<Currency, number> = { USD: 1, GBP: 0.79, EUR: 0.92 }
+const SYMBOLS: Record<Currency, string> = { USD: '$', GBP: '£', EUR: '€' }
+
+export function parseCurrency(v: unknown): Currency {
+  const c = String(v ?? '').toUpperCase()
+  return c === 'GBP' || c === 'EUR' ? c : 'USD'
+}
+
+/** The cost as shown: `~$1.84`, or `~USD 1.84` in the ascii style. */
+export function formatCost(usd: number, currency: Currency, style: Style): string {
+  const amount = (usd * RATES[currency]).toFixed(2)
+  return style === 'ascii' ? `~${currency} ${amount}` : `~${SYMBOLS[currency]}${amount}`
+}
 
 // Default share of the width the row takes, so it scales with the terminal.
 // The Row width option overrides it.
@@ -36,9 +51,9 @@ export type Style = 'line' | 'ascii'
 
 // Every glyph used here is one terminal column wide. `line` uses box-drawing
 // characters; `ascii` is for terminals or fonts that draw them wide or not at all.
-const GLYPHS: Record<Style, { full: string; empty: string; sep: string; pound: string }> = {
-  line: { full: '━', empty: '─', sep: ' · ', pound: '£' },
-  ascii: { full: '=', empty: '-', sep: ' | ', pound: 'GBP ' },
+const GLYPHS: Record<Style, { full: string; empty: string; sep: string }> = {
+  line: { full: '━', empty: '─', sep: ' · ' },
+  ascii: { full: '=', empty: '-', sep: ' | ' },
 }
 
 function resetIn(iso: string | undefined, now: number): string | undefined {
@@ -99,7 +114,15 @@ export type Layout = { cells: Cell[]; cost?: string; gap: number; width: number;
  * whole width, then drops detail (reset words, then reset times, then cost).
  * Pure, so it is tested without a terminal.
  */
-export function layout(u: Usage, cols: number, style: Style, now: number, share = ROW_SHARE, show: Show = SHOW_ALL): Layout {
+export function layout(
+  u: Usage,
+  cols: number,
+  style: Style,
+  now: number,
+  share = ROW_SHARE,
+  show: Show = SHOW_ALL,
+  currency: Currency = 'USD',
+): Layout {
   const g = GLYPHS[style]
   // One spare column: some terminals (Windows conhost, older WSL consoles)
   // wrap when a line reaches the last column.
@@ -115,7 +138,7 @@ export function layout(u: Usage, cols: number, style: Style, now: number, share 
       return { m, label, pct: m.percent === undefined ? ' --%' : ` ${Math.round(m.percent)}%` }
     })
     // The cost trails the last bar after a separator dot; alone, it stands bare.
-    const amount = `~${g.pound}${((u.usd ?? 0) * USD_TO_GBP).toFixed(2)}`
+    const amount = formatCost(u.usd ?? 0, currency, style)
     const cost = d.cost && u.usd !== undefined ? (n > 0 ? `${g.sep}${amount}` : amount) : undefined
 
     const gaps = Math.max(0, n - 1)
@@ -157,6 +180,7 @@ export const register: Register = (on, options) => {
   // Shown unless set to false (or "false", as a hand-edited settings file may hold).
   const isOn = (v: unknown) => v !== false && v !== 'false'
   const show: Show = { resets: isOn(options?.showResets), cost: isOn(options?.showCost) }
+  const currency = parseCurrency(options?.currency)
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'usage-bars', description: 'Show or hide the usage bars' })
@@ -179,7 +203,7 @@ export const register: Register = (on, options) => {
     const { Box, Text } = $.ui.resolve(e)
     const g = GLYPHS[style]
     const cols = e.props.bodyColumns
-    const row = layout(u, cols, style, await $.clock.now(), share, show)
+    const row = layout(u, cols, style, await $.clock.now(), share, show, currency)
 
     // Items never shrink: a row too wide for even the barest layout wraps onto
     // a second line instead of being squeezed or clipped at both ends.

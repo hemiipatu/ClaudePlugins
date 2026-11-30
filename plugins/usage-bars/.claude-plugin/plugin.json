@@ -26,6 +26,13 @@
       "description": "Show when the 5h and 7d limits reset (resets 2h)",
       "default": true
     },
+    "currency": {
+      "type": "string",
+      "title": "Currency",
+      "description": "Currency the session cost is shown in; GBP and EUR are converted from US dollars at a fixed rate",
+      "default": "USD",
+      "options": ["USD", "GBP", "EUR"]
+    },
     "showCost": {
       "type": "boolean",
       "title": "Show cost",
