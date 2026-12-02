@@ -4,14 +4,14 @@ A step-by-step guide to add the marketplace, install, verify, update and remove 
 
 ## 📋 Table of Contents
 
-1. [Requirements](#requirements)
-2. [Installation](#installation)
-3. [Verification Steps](#verification-steps)
-4. [Updating](#updating)
-5. [Troubleshooting](#troubleshooting)
-6. [Uninstallation](#uninstallation)
-7. [Security Notes](#security-notes)
-8. [Support and Related Resources](#support-and-related-resources)
+1. [Requirements](#️-requirements)
+2. [Installation](#-installation)
+3. [Verification Steps](#-verification-steps)
+4. [Updating](#-updating)
+5. [Troubleshooting](#-troubleshooting)
+6. [Uninstallation](#️-uninstallation)
+7. [Security Notes](#-security-notes)
+8. [Support and Related Resources](#-support-and-related-resources)
 
 ---
 
@@ -131,7 +131,7 @@ claude plugin marketplace update hemiipatu-plugins
 
 ### Issue 3: The Old Behaviour Is Still There After an Update
 
-**Solution:** Refresh the marketplace, update the plugin and run `/reload-plugins` (see [Updating](#updating)).
+**Solution:** Refresh the marketplace, update the plugin and run `/reload-plugins` (see [Updating](#-updating)).
 
 More problems and answers: [README Troubleshooting](../README.md#-troubleshooting) and each plugin's README.
 
@@ -182,4 +182,4 @@ If you encounter issues not covered here:
 
 ---
 
-**Last Updated:** November 2026
+**Last Updated:** December 2026
