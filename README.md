@@ -215,6 +215,8 @@ Then run `/reload-plugins` in Claude Code.
 - **Installed per plugin:** Adding the marketplace installs nothing on its own
 - **Per-plugin details:** Each plugin's README describes what it accesses
 
+To report a vulnerability privately, see the [Security Policy](SECURITY.md).
+
 ### Automated Checks
 
 - Check plugins runs on every push to `master` and every pull request, with the oldest supported and the latest Claude Code (see [Checks (CI)](#checks-ci)).
@@ -235,6 +237,10 @@ Then run `/reload-plugins` in Claude Code.
 | `.github/ISSUE_TEMPLATE/config.yml` | Issue chooser settings and support links | All |
 | `.github/ISSUE_TEMPLATE/issue.yml` | Form for issues and suggestions | All |
 | `docs/INSTALLATION_GUIDE.md` | Installation instructions | All |
+| `CONTRIBUTING.md` | Commit message conventions and checks to run | All |
+| `SECURITY.md` | How to report a vulnerability privately | All |
+| `.editorconfig` | Line endings, indentation and encoding for editors | All |
+| `.gitignore` | Files Git does not track | All |
 | `LICENSE` | GPL v3 License | All |
 | `README.md` | This file | All |
 
@@ -263,4 +269,4 @@ To report issues or suggest improvements:
 
 ---
 
-**Last Updated:** November 2026
+**Last Updated:** December 2026
