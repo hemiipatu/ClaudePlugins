@@ -28,11 +28,15 @@ Types:
 
 Scopes in use: the plugin's folder name (`usage-bars`, `alert-thresholds`), or none for the marketplace and docs.
 Keep the subject lowercase, under ~72 characters, without a trailing full stop.
+Write in British English (behaviour, colour, licence) and dates as 1 December 2026.
 
 ## Pull requests
 
 Open a pull request against `master` and fill in the template: summary, changed files, why, impact and testing.
 Tick only the checks you actually ran.
+
+Pull requests are squash-merged, so the title becomes the commit message: write it as a Conventional Commit too. Keep a
+bug fix in its own `fix:` pull request.
 
 ## Before committing
 
